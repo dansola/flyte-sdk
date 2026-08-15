@@ -14,6 +14,7 @@ CHAT_HTML_TEMPLATE = """\
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='8' fill='%236F2AEF'/%3E%3C/svg%3E" />
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11/build/styles/github-dark.min.css">
     <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11/build/highlight.min.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11/build/languages/python.min.js"></script>
@@ -461,14 +462,15 @@ function fillAssistantBubble(bubble, data) {
     let html = '';
 
     if (data.summary) {
-        html += '<div class="summary-text">'
-              + (typeof marked !== 'undefined' ? marked.parse(data.summary) : escapeHtml(data.summary))
-              + '</div>';
+        const rendered = typeof marked !== 'undefined' ? marked.parse(data.summary) : escapeHtml(data.summary);
+        const safeRendered = typeof DOMPurify !== 'undefined' ? DOMPurify.sanitize(rendered) : escapeHtml(data.summary);
+        html += '<div class="summary-text">' + safeRendered + '</div>';
     }
 
     if (data.charts && data.charts.length) {
         data.charts.forEach(chartHtml => {
-            html += '<div class="chart-container">' + chartHtml + '</div>';
+            const safeChartHtml = typeof DOMPurify !== 'undefined' ? DOMPurify.sanitize(chartHtml) : escapeHtml(chartHtml);
+            html += '<div class="chart-container">' + safeChartHtml + '</div>';
         });
     }
 
@@ -508,7 +510,6 @@ function wireAssistantBubble(msg, data) {
             if (st) downloadHtml(st.innerHTML);
         });
     }
-    executeScripts(msg);
     if (typeof hljs !== 'undefined') {
         msg.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el));
     }
@@ -567,14 +568,6 @@ function downloadHtml(bodyHtml) {
         + bodyHtml
         + '</body></html>';
     downloadFile(page, 'text/html', '.html');
-}
-
-function executeScripts(container) {
-    container.querySelectorAll('script').forEach(old => {
-        const s = document.createElement('script');
-        s.textContent = old.textContent;
-        old.parentNode.replaceChild(s, old);
-    });
 }
 
 function scrollBottom() {
